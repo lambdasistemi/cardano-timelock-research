@@ -1,0 +1,364 @@
+
+## machine and revision
+date: 2026-12-07T13:13:49Z
+revision: 4ee72720d58873cd93b34dee7255ffaf1cd0d0a8
+CPU(s):                                  64
+Model name:                              AMD EPYC 7502P 32-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      32
+CPU(s) scaling MHz:                      69%
+processors available to this run: 56
+processors in the eight-core runs (9-16): 8
+               total        used        free      shared  buff/cache   available
+Mem:             251          91          61           0          99         159
+load average: 17.08 20.09 20.27
+Linux 6.12.67
+rustc 1.92.0 (ded5c06cf 2025-12-08) (built from a source tarball)
+cargo 1.92.0 (344c4567c 2025-10-21)
+"blst"	"0.3.17"
+"midnight-circuits"	"7.0.0"
+"midnight-curves"	"0.3.0"
+"midnight-proofs"	"0.8.0"
+"midnight-zk-stdlib"	"2.3.0"
+"tlock"	"0.0.10"
+
+## build and tests
+    Finished `release` profile [optimized] target(s) in 0.11s
+test tables::tests::the_windows_cover_the_scalar ... ok
+test time_lock::tests::about_one_sigma_in_ten_is_rejected ... ok
+test tower::tests::every_structure_constant_is_a_sign ... ok
+test time_lock::tests::a_sealed_vote_opens_with_the_published_signature ... ok
+test tower::tests::inverse_elements_have_no_compressed_product ... ok
+test tower::tests::the_terms_reproduce_the_library_multiplication ... ok
+test time_lock::tests::a_vote_sealed_to_another_round_does_not_open ... ok
+test time_lock::tests::the_published_signature_is_the_signature_of_the_round ... ok
+test tower::tests::decompressing_undoes_compressing ... ok
+test tower::tests::the_compressed_product_is_the_group_operation ... ok
+test tables::tests::the_generator_tables_give_the_multiple ... ok
+test tables::tests::the_target_group_tables_give_the_power ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test their_decryption_does_not_open_a_tampered_sealed_vote ... ok
+test their_decryption_opens_our_sealed_vote ... ok
+test our_opening_opens_their_sealed_vote ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## rows used by single operations of the emulated base field
+range-check columns: 1, k: 17, empty circuit rows: 324
+  AssignOnly: 27.0 rows each
+  Multiply: 53.0 rows each
+  Add: 7.0 rows each
+  SumOfTwelve: 21.0 rows each
+  AddThenMultiply: 106.0 rows each
+  AssertEqualOfSums: 106.0 rows each
+  ToBytes: 905.0 rows each
+range-check columns: 2, k: 17, empty circuit rows: 168
+  AssignOnly: 14.0 rows each
+  Multiply: 28.0 rows each
+  Add: 7.0 rows each
+  SumOfTwelve: 21.0 rows each
+  AddThenMultiply: 60.0 rows each
+  AssertEqualOfSums: 64.0 rows each
+  ToBytes: 694.0 rows each
+range-check columns: 4, k: 17, empty circuit rows: 84
+  AssignOnly: 7.0 rows each
+  Multiply: 15.0 rows each
+  Add: 7.0 rows each
+  SumOfTwelve: 21.0 rows each
+  AddThenMultiply: 37.0 rows each
+  AssertEqualOfSums: 44.0 rows each
+  ToBytes: 589.0 rows each
+
+## shape: power, window width 4, 4 range-check columns
+statement: power, Layout { window_width: 4, range_check_columns: 4 }
+size parameter k: 17
+rows used: 122747 of 131072
+lookup table rows: 122883
+advice columns: 15
+fixed columns: 43
+lookup arguments: 5
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 67
+distinct opening point sets: 5
+proof size predicted by the cost model: 6256 bytes
+
+## shape: power, window width 5, 4 range-check columns
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+size parameter k: 17
+rows used: 109738 of 131072
+lookup table rows: 122883
+advice columns: 15
+fixed columns: 43
+lookup arguments: 5
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 67
+distinct opening point sets: 5
+proof size predicted by the cost model: 6256 bytes
+
+## shape: power, window width 6, 4 range-check columns
+statement: power, Layout { window_width: 6, range_check_columns: 4 }
+size parameter k: 17
+rows used: 110294 of 131072
+lookup table rows: 122883
+advice columns: 15
+fixed columns: 43
+lookup arguments: 5
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 67
+distinct opening point sets: 5
+proof size predicted by the cost model: 6256 bytes
+
+## shape: vote, window width 4, 4 range-check columns
+statement: vote, Layout { window_width: 4, range_check_columns: 4 }
+size parameter k: 18
+rows used: 187496 of 262144
+lookup table rows: 254211
+advice columns: 15
+fixed columns: 58
+lookup arguments: 7
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 88
+distinct opening point sets: 5
+proof size predicted by the cost model: 7344 bytes
+
+## shape: vote, window width 5, 4 range-check columns
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+size parameter k: 18
+rows used: 172507 of 262144
+lookup table rows: 254211
+advice columns: 15
+fixed columns: 58
+lookup arguments: 7
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 88
+distinct opening point sets: 5
+proof size predicted by the cost model: 7344 bytes
+
+## shape: vote, window width 6, 4 range-check columns
+statement: vote, Layout { window_width: 6, range_check_columns: 4 }
+size parameter k: 18
+rows used: 176639 of 262144
+lookup table rows: 254211
+advice columns: 15
+fixed columns: 58
+lookup arguments: 7
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 88
+distinct opening point sets: 5
+proof size predicted by the cost model: 7344 bytes
+
+## shape: vote, window width 5, 2 range-check columns
+statement: vote, Layout { window_width: 5, range_check_columns: 2 }
+size parameter k: 18
+rows used: 251915 of 262144
+lookup table rows: 252675
+advice columns: 15
+fixed columns: 58
+lookup arguments: 5
+columns under the permutation argument: 18
+highest constraint degree: 5
+distinct column queries: 82
+distinct opening point sets: 5
+proof size predicted by the cost model: 6736 bytes
+
+## keys: power, window width 5, 4 range-check columns
+commitment parameters: 1.4 s
+verification key: 3.9 s
+proving key: 2.4 s
+parameters: 24.00 MB
+verification-key: 0.00 MB
+verification-key-compressed: 0.00 MB
+proving-key: 172.00 MB
+peak memory of key generation: 1958 MB
+wall clock: 27.23 s; peak memory of the process: 2005052 kB
+25166212 bytes  parameters
+180359397 bytes  proving-key
+4157 bytes  verification-key
+2093 bytes  verification-key-compressed
+
+## prove: power, eight processors (9-16), run 1
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.9 s
+threads: 8
+proving: 22.1 s
+proof: 6288 bytes
+peak memory up to the proof: 1856 MB
+verifying: 0.009 s
+the same proof with another public input: rejected
+wall clock: 28.09 s; peak memory of the process: 1900872 kB
+
+## prove: power, eight processors (9-16), run 2
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.9 s
+threads: 8
+proving: 19.3 s
+proof: 6288 bytes
+peak memory up to the proof: 1830 MB
+verifying: 0.005 s
+the same proof with another public input: rejected
+wall clock: 25.26 s; peak memory of the process: 1874476 kB
+
+## prove: power, eight processors (9-16), run 3
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.8 s
+threads: 8
+proving: 20.5 s
+proof: 6288 bytes
+peak memory up to the proof: 1829 MB
+verifying: 0.005 s
+the same proof with another public input: rejected
+wall clock: 26.33 s; peak memory of the process: 1873548 kB
+
+## prove: power, every available processor, run 1
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.5 s
+threads: 56
+proving: 12.1 s
+proof: 6288 bytes
+peak memory up to the proof: 1980 MB
+verifying: 0.006 s
+the same proof with another public input: rejected
+wall clock: 17.69 s; peak memory of the process: 2027640 kB
+
+## prove: power, every available processor, run 2
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.6 s
+threads: 56
+proving: 12.4 s
+proof: 6288 bytes
+peak memory up to the proof: 1978 MB
+verifying: 0.006 s
+the same proof with another public input: rejected
+wall clock: 18.03 s; peak memory of the process: 2025896 kB
+
+## prove: power, every available processor, run 3
+statement: power, Layout { window_width: 5, range_check_columns: 4 }
+reading the keys: 4.5 s
+threads: 56
+proving: 12.5 s
+proof: 6288 bytes
+peak memory up to the proof: 1981 MB
+verifying: 0.006 s
+the same proof with another public input: rejected
+wall clock: 18.09 s; peak memory of the process: 2029120 kB
+
+## keys: vote, window width 5, 4 range-check columns
+commitment parameters: 2.6 s
+verification key: 6.7 s
+proving key: 5.1 s
+parameters: 48.00 MB
+verification-key: 0.01 MB
+verification-key-compressed: 0.00 MB
+proving-key: 464.01 MB
+peak memory of key generation: 4903 MB
+wall clock: 42.48 s; peak memory of the process: 5020892 kB
+50332036 bytes  parameters
+486545089 bytes  proving-key
+5597 bytes  verification-key
+2813 bytes  verification-key-compressed
+
+## prove: vote, eight processors (9-16), run 1
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 13.6 s
+threads: 8
+proving: 41.7 s
+proof: 7376 bytes
+peak memory up to the proof: 4611 MB
+verifying: 0.007 s
+the same proof with another public input: rejected
+wall clock: 56.91 s; peak memory of the process: 4722008 kB
+
+## prove: vote, eight processors (9-16), run 2
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 13.6 s
+threads: 8
+proving: 41.7 s
+proof: 7376 bytes
+peak memory up to the proof: 4619 MB
+verifying: 0.009 s
+the same proof with another public input: rejected
+wall clock: 57.17 s; peak memory of the process: 4729892 kB
+
+## prove: vote, eight processors (9-16), run 3
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 13.5 s
+threads: 8
+proving: 42.2 s
+proof: 7376 bytes
+peak memory up to the proof: 4637 MB
+verifying: 0.007 s
+the same proof with another public input: rejected
+wall clock: 57.35 s; peak memory of the process: 4749156 kB
+
+## prove: vote, every available processor, run 1
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 11.6 s
+threads: 56
+proving: 25.6 s
+proof: 7376 bytes
+peak memory up to the proof: 4895 MB
+verifying: 0.007 s
+the same proof with another public input: rejected
+wall clock: 39.09 s; peak memory of the process: 5012812 kB
+
+## prove: vote, every available processor, run 2
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 12.1 s
+threads: 56
+proving: 25.6 s
+proof: 7376 bytes
+peak memory up to the proof: 4879 MB
+verifying: 0.007 s
+the same proof with another public input: rejected
+wall clock: 39.63 s; peak memory of the process: 4996444 kB
+
+## prove: vote, every available processor, run 3
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 11.7 s
+threads: 56
+proving: 25.1 s
+proof: 7376 bytes
+peak memory up to the proof: 4885 MB
+verifying: 0.009 s
+the same proof with another public input: rejected
+wall clock: 38.72 s; peak memory of the process: 5002964 kB
+
+## a vote whose sigma drand's sampling rejects
+statement: vote, Layout { window_width: 5, range_check_columns: 4 }
+a vote whose sigma is rejected by the sampling: the proof is rejected
+wall clock: 39.18 s; peak memory of the process: 5005648 kB
+
+## keys and proof: vote, window width 5, 2 range-check columns, eight processors (9-16)
+commitment parameters: 2.9 s
+verification key: 7.0 s
+proving key: 4.7 s
+parameters: 48.00 MB
+verification-key: 0.01 MB
+verification-key-compressed: 0.00 MB
+proving-key: 464.01 MB
+peak memory of key generation: 4859 MB
+wall clock: 44.64 s; peak memory of the process: 4976496 kB
+statement: vote, Layout { window_width: 5, range_check_columns: 2 }
+sealed vote: U 901b983b2bee5e0e5b3ec084940499565efc7fd86364b9781287a40861ec637b82ab6f9c70e678aa2758580574e43393049b75a8b9d1e40b0341b7d81974c97210f10d465f0d288c968dc08dcb2a66f2eb116ba8ac7c14564f81553fc11dd595 V 8a51471e0aad015501d2093198fd2b63861e1bebeb13073efcae1f65b23ea100 W 87e7d6ef65e708e238d91e45e25e82a2ca5df3af8713576e3804f6e6adb4d6be
+reading the keys: 13.4 s
+threads: 8
+proving: 41.1 s
+proof: 6768 bytes
+peak memory up to the proof: 4515 MB
+verifying: 0.006 s
+the same proof with another public input: rejected
+wall clock: 56.15 s; peak memory of the process: 4623832 kB
