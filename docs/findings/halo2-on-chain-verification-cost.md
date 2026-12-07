@@ -1,12 +1,16 @@
 # Can one Cardano transaction verify a Halo2 proof that a sealed vote opens?
 
-**No for the measured vote circuit on either network.** Checking one valid
-vote-opening proof took **22.98–23.01 billion steps**, against a 10-billion-step
-limit. It used **21.27–21.37 million memory units**, against 16.5 million on mainnet
+**No for the measured vote circuit on either network.** Checking the two retained
+vote-opening proofs took **22.98–23.01 billion steps**, against a 10-billion-step
+limit. Each used **21.27–21.37 million memory units**, against 16.5 million on mainnet
 and 17.5 million on preprod. The signed minting transaction was
 **79,927 bytes**, against a 16,384-byte limit. The proof occupies only 7,376 bytes.
 The compiled validator occupies 71,416 bytes, so an ordinary transaction cannot publish
 it as a reference script either. Referencing a script would still charge for executing it.
+
+There is no cutoff determined by `k` alone. At `k = 16`, the smallest domain
+tested, native multiplication fits and foreign-field G1 arithmetic exceeds all three
+limits. The actual target-group power fails at `k = 17` and the sealed vote at `k = 18`.
 
 ## The voter's proof
 
@@ -16,7 +20,7 @@ power and its serialized hash used in `V`, and the mask in `W`. Its 12 public sc
 encode these three ciphertext components. The prototype covers encryptions for which
 the first rejection-sampling candidate is valid. The fixture treats the plaintext as
 an opaque message. Additional ballot rules about choice, amount or a separate commitment
-would need their own checks. [Statement of the vote](ways-to-guarantee-a-vote-opens.md)
+would need their own checks. [Circuit source at the measured revision](https://github.com/lambdasistemi/cardano-timelock-research/tree/32127e65a4f9a03fbc8389eb17975b4fbff61a09/experiments/halo2-voter-proof) · [Statement of the vote](ways-to-guarantee-a-vote-opens.md)
 
 The round fixes the base used in the five-bit exponentiation windows. Both circuits use
 four parallel range-check columns. The power-only circuit exposes the 576 result bytes
@@ -81,7 +85,8 @@ runs the Aiken emitter. The upstream example performs key generation, creates a 
 and verifies it in Rust. The patch also calls the Aiken emitter and saves the redeemer.
 The setup is a seeded test setup. [Generator and emitters at the measured revision](https://github.com/input-output-hk/plutus-halo2-verifier-gen/tree/b95783e64082185f8cbffcf070df2358bab4275b)
 
-The extracted circuit had 65,536 domain rows, 15 advice columns, 25 fixed columns,
+The upstream G1 example proves knowledge of two scalars whose product times the
+generator equals a public point. It had 65,536 domain rows, 15 advice columns, 25 fixed columns,
 two lookup arguments, maximum gate degree five, four public scalars and one identity
 commitment. Its serialized verification key was 2,074 bytes. The generated minting policy
 takes the proof and public inputs from the redeemer, checks the name of the minted token
@@ -254,8 +259,10 @@ power. Use a fresh output directory for each run. Key setup uses known randomnes
 for this measurement.
 
 ```bash
-git clone --branch experiment/halo2-proving-cost \
-  https://github.com/lambdasistemi/cardano-timelock-research.git "$work/proving-source"
+git init -q "$work/proving-source"
+git -C "$work/proving-source" fetch --depth=1 \
+  https://github.com/lambdasistemi/cardano-timelock-research.git 32127e65a4f9a03fbc8389eb17975b4fbff61a09
+git -C "$work/proving-source" checkout -q --detach FETCH_HEAD
 bash "$exp/prepare-prover.sh" "$work/proving-source/experiments/halo2-voter-proof"
 root=$PWD
 relation=vote
