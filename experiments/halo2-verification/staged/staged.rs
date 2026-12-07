@@ -100,12 +100,72 @@ fn deploy(p: &Parameters, id: u8, script: Script, label: String) -> Result<Stage
         publish_fee: publication.fee,
     })
 }
+fn proof_datum(words: &[Vec<u8>]) -> Data {
+    Data::List(words.iter().cloned().map(Data::Bytes).collect())
+}
+#[derive(Clone)]
+struct ProofCache {
+    utxo: Utxo,
+    deposit: u64,
+}
+fn cache_output(p: &Parameters, words: &[Vec<u8>]) -> Result<(u64, Vec<u8>), String> {
+    let encoded = data::encode(&proof_datum(words));
+    least_lovelace(&p.fees, |amount| {
+        let mut output = cbor::Writer::new();
+        output
+            .map(3)
+            .unsigned(0)
+            .bytes(&test_address())
+            .unsigned(1)
+            .unsigned(amount)
+            .unsigned(2)
+            .array(2)
+            .unsigned(1)
+            .tag(24)
+            .bytes(&encoded);
+        output.into_bytes()
+    })
+}
+/// A different, well-formed proof-data output that can coexist with the genuine vote chain.
+fn other_cache(p: &Parameters, words: &[Vec<u8>]) -> Result<ProofCache, String> {
+    let (deposit, out) = cache_output(p, words)?;
+    let publication = Plan {
+        ttl: DEADLINE,
+        fees: &p.fees,
+        outputs: &|fee| {
+            vec![
+                out.clone(),
+                output(&test_address(), COINS - deposit - fee, &None, None),
+            ]
+        },
+        spent: &[input(120, COINS)],
+        mint: None,
+        collateral: None,
+        reference_inputs: &[],
+        redeemer: None,
+        cost_model: &p.cost_model,
+        scripts: &[],
+        reference_script_bytes: 0,
+    }
+    .build()?;
+    Ok(ProofCache {
+        utxo: Utxo {
+            transaction: publication.id,
+            index: 0,
+            output: out,
+        },
+        deposit,
+    })
+}
+#[derive(Clone)]
 struct Receipt {
+    cache: Option<ProofCache>,
     output: Utxo,
     balance: u64,
     token: Option<(PolicyId, Vec<u8>)>,
 }
 struct Context<'a> {
+    cache_proof: bool,
     p: &'a Parameters,
     words: &'a [Vec<u8>],
     seed: &'a [u8],
@@ -145,32 +205,53 @@ impl Context<'_> {
             deposit = amount;
             retired.push(out);
         }
+        let first = previous.token.is_none();
+        let last = stage.label.contains("Record vote");
+        let publish_cache = if self.cache_proof && first {
+            Some(cache_output(p, self.words)?)
+        } else {
+            None
+        };
+        let locked = publish_cache.as_ref().map_or(0, |(amount, _)| *amount);
+        let mut spent = vec![previous.output.clone()];
+        let mut references = vec![stage.reference.clone()];
+        let mut released = 0;
+        if let Some(cache) = &previous.cache {
+            if last {
+                spent.push(cache.utxo.clone());
+                released = cache.deposit;
+            } else {
+                references.push(cache.utxo.clone());
+            }
+        }
+        spent.sort_by_key(|u| (u.transaction, u.index));
+        references.sort_by_key(|u| (u.transaction, u.index));
+        let available = previous.balance + released - locked - deposit;
         let outputs = |fee: u64| {
-            let mut list = vec![output(
-                &address,
-                previous.balance - deposit - fee,
-                &token,
-                None,
-            )];
+            let mut list = vec![output(&address, available - fee, &token, None)];
+            if let Some((_, out)) = &publish_cache {
+                list.push(out.clone());
+            }
             list.extend(retired.clone());
             list
         };
         let collateral = input(2, COLLATERAL);
-        let redeemer = Data::List(vec![
-            Data::List(self.words.iter().cloned().map(Data::Bytes).collect()),
-            Data::Bytes(self.seed.to_vec()),
-            Data::Bytes(old.to_vec()),
-        ]);
+        let mut fields = Vec::new();
+        if !self.cache_proof {
+            fields.push(proof_datum(self.words));
+        }
+        fields.extend([Data::Bytes(self.seed.to_vec()), Data::Bytes(old.to_vec())]);
+        let redeemer = Data::List(fields);
         let mut units = (0, 0);
         for _ in 0..8 {
             let signed = Plan {
                 ttl,
                 fees: &p.fees,
                 outputs: &outputs,
-                spent: std::slice::from_ref(&previous.output),
+                spent: &spent,
                 mint: Some((policy, &new_name, 1)),
                 collateral: Some(&collateral),
-                reference_inputs: std::slice::from_ref(&stage.reference),
+                reference_inputs: &references,
                 redeemer: Some((1, 0, &redeemer, units)),
                 cost_model: &p.cost_model,
                 scripts: &[],
@@ -182,8 +263,10 @@ impl Context<'_> {
             }
             let built = Built {
                 transaction: signed.bytes.clone(),
-                resolved: [&previous.output, &collateral, &stage.reference]
+                resolved: spent
                     .iter()
+                    .chain([&collateral])
+                    .chain(references.iter())
                     .map(|r| (r.reference(), r.output.clone()))
                     .collect(),
             };
@@ -204,12 +287,27 @@ impl Context<'_> {
                 if signed.fee * p.collateral_percent > 100 * COLLATERAL {
                     return Err("collateral too small".into());
                 }
-                let balance = previous.balance - deposit - signed.fee;
+                let balance = available - signed.fee;
                 let out = outputs(signed.fee).remove(0);
                 if balance < fees::minimum_deposit(&p.fees, &out) {
                     return Err("insufficient output deposit".into());
                 }
+                let cache = if let Some((deposit, out)) = &publish_cache {
+                    Some(ProofCache {
+                        utxo: Utxo {
+                            transaction: signed.id,
+                            index: 1,
+                            output: out.clone(),
+                        },
+                        deposit: *deposit,
+                    })
+                } else if last {
+                    None
+                } else {
+                    previous.cache.clone()
+                };
                 let next = Receipt {
+                    cache,
                     output: Utxo {
                         transaction: signed.id,
                         index: 0,
@@ -229,7 +327,7 @@ impl Context<'_> {
         Err("execution units did not settle".into())
     }
 }
-fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
+fn run(dir: &Path, snapshot: &Path, fixture: &Path, cache_proof: bool) -> Result<(), String> {
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| e.to_string());
     let bp = read(&dir.join("plutus.json"))?;
     let checks: Value =
@@ -274,6 +372,7 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
     let seed = [vec![1; 32], address[1..].to_vec()].concat();
     let archive = archive_address(&address[1..]);
     let initial = || Receipt {
+        cache: None,
         output: input(1, COINS),
         balance: COINS,
         token: None,
@@ -288,6 +387,7 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
             proof[j..].copy_from_slice(&replacement);
         }
         let context = Context {
+            cache_proof,
             p: &p,
             words: &words,
             seed: &seed,
@@ -312,13 +412,49 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
                 context.mint(stage, &previous, &states[i], &false_result, DEADLINE, true)?;
                 let mut other = words.clone();
                 other[2][31] ^= 1;
+                let mut substituted = previous.clone();
+                if cache_proof {
+                    substituted.cache = Some(other_cache(&p, &other)?);
+                    let mut missing = previous.clone();
+                    missing.cache = None;
+                    context.mint(stage, &missing, &states[i], &states[i + 1], DEADLINE, true)?;
+                    let mut duplicate = previous.clone();
+                    duplicate.cache = Some(other_cache(&p, &words)?);
+                    context.mint(
+                        stage,
+                        &duplicate,
+                        &states[i],
+                        &states[i + 1],
+                        DEADLINE,
+                        false,
+                    )?;
+                    let mut other_proof = words.clone();
+                    other_proof[0][47] ^= 1;
+                    duplicate.cache = Some(other_cache(&p, &other_proof)?);
+                    Context {
+                        words: &other_proof,
+                        ..context
+                    }
+                    .mint(
+                        stage,
+                        &duplicate,
+                        &states[i],
+                        &states[i + 1],
+                        DEADLINE,
+                        true,
+                    )?;
+                    println!(
+                        "{}",
+                        json!({"accepted":"identical words at another reference","refused":["missing proof reference","changed proof bytes at another reference"]})
+                    );
+                }
                 Context {
                     words: &other,
                     ..context
                 }
                 .mint(
                     stage,
-                    &previous,
+                    &substituted,
                     &states[i],
                     &states[i + 1],
                     DEADLINE,
@@ -358,13 +494,24 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
             }
             let m = measured.unwrap();
             if !wrong_pairing {
-                println!(
-                    "{}",
-                    json!({"stage":i,"label":stage.label,"steps":m.signed.units.1,"memory":m.signed.units.0,
+                let mut record = json!({"stage":i,"label":stage.label,"steps":m.signed.units.1,"memory":m.signed.units.0,
                     "bytes":ledger_size(&m.signed.bytes),"fee":m.signed.fee,"archive_deposit":m.deposit,
                     "script_bytes":stage.script.0.len(),"publish_bytes":stage.publish_bytes,"publish_fee":stage.publish_fee,
-                    "reference_deposit":stage.deposit,"id":hex(&m.signed.id)})
-                );
+                    "reference_deposit":stage.deposit,"id":hex(&m.signed.id)});
+                if cache_proof {
+                    record["cache_locked"] = json!(m
+                        .next
+                        .cache
+                        .as_ref()
+                        .filter(|_| i == 0)
+                        .map_or(0, |c| c.deposit));
+                    record["cache_released"] = json!(previous
+                        .cache
+                        .as_ref()
+                        .filter(|_| i + 1 == stages.len())
+                        .map_or(0, |c| c.deposit));
+                }
+                println!("{record}");
             }
             previous = m.next;
         }
@@ -373,8 +520,17 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path) -> Result<(), String> {
 }
 fn main() -> Result<(), String> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let [dir, snapshot, fixture] = args.as_slice() else {
-        return Err("usage: staged RUN SNAPSHOT FIXTURE".into());
+    let (args, cache_proof) = match args.as_slice() {
+        [rest @ .., opt] if opt == "--cache-proof" => (rest, true),
+        rest => (rest, false),
     };
-    run(Path::new(dir), Path::new(snapshot), Path::new(fixture))
+    let [dir, snapshot, fixture] = args else {
+        return Err("usage: staged RUN SNAPSHOT FIXTURE [--cache-proof]".into());
+    };
+    run(
+        Path::new(dir),
+        Path::new(snapshot),
+        Path::new(fixture),
+        cache_proof,
+    )
 }

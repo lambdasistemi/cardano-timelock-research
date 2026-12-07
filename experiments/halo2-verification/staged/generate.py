@@ -1,14 +1,27 @@
 """Split the pinned vote verifier. Each stage appends fixed-width fields to an authenticated byte string."""
 
+import argparse
 import ast
 import hashlib
 import itertools
+from rotations import rotation_table
+from gates import factored_gate
 import re
 import shutil
-import sys
 from pathlib import Path
 
-src, dest, fixture = map(Path, sys.argv[1:])
+parser = argparse.ArgumentParser(description=__doc__)
+for argument in ("src", "dest", "fixture"):
+    parser.add_argument(argument, type=Path)
+parser.add_argument("--cache-proof", action="store_true")
+parser.add_argument("--skip-identities", action="store_true")
+parser.add_argument("--share-gates", action="store_true")
+parser.add_argument("--round-table", action="store_true")
+parser.add_argument("--pack-openings", action="store_true")
+args = parser.parse_args()
+if args.pack_openings and not args.share_gates:
+    parser.error("packing uses the factored gate layout")
+src, dest, fixture = args.src, args.dest, args.fixture
 dest.mkdir(parents=True, exist_ok=True)
 for path in ["aiken.toml", "aiken.lock"]:
     shutil.copy(src / path, dest / path)
@@ -199,9 +212,8 @@ declare("fold_start", "from_int(0)")
 
 # Shared subexpressions occur frequently in the generated non-native arithmetic gates.
 # Naming them before compilation avoids duplicating large gate polynomials.
-def share_calls(expr):
+def share_calls(expr, known):
     tree = ast.parse(expr.strip(), mode="eval").body
-    known = {}
     lines = []
 
     def lower(node):
@@ -219,18 +231,29 @@ def share_calls(expr):
     return lines, result
 
 
-boundaries = [12, 22, 28, 31, 34, 37, 40, 53, 88]
+boundaries = (
+    [22, 28, 34, 40, 53, 88]
+    if args.share_gates
+    else [12, 22, 28, 31, 34, 37, 40, 53, 88]
+)
 start = 1
 for end in boundaries:
     statements = []
+    shared = {}
     for i in range(start, end + 1):
         eq = declarations[f"expression{i}"].split("=", 1)[1].strip()
         if eq.startswith("gate_eq"):
-            lines, result = share_calls(declarations[eq].split("=", 1)[1])
-            # Use gate-specific names to keep lexical scope local.
-            statements.append(
-                "let item = {\n" + "\n".join(lines) + "\n" + result + "\n}"
-            )
+            expr = declarations[eq].split("=", 1)[1]
+            if args.share_gates:
+                lines, result = share_calls(factored_gate(expr), shared)
+                statements.extend(lines)
+                statements.append("let item = " + result)
+            else:
+                lines, result = share_calls(expr, {})
+                statements.append(
+                    "let item = {\n" + "\n".join(lines) + "\n" + result + "\n}"
+                )
+
         else:
             statements.append("let item = " + eq)
         statements.append("let acc = add(mul(acc,y),item)")
@@ -251,14 +274,29 @@ assert re.findall(
 section = original.split("let commitment_data = ", 1)[1].split("let point_sets", 1)[0]
 groups = ast.literal_eval(re.sub(r"\b(\w+)\b", r"'\1'", section.strip()))
 assert list(map(len, groups)) == [69, 10, 8, 11, 5]
+known_identities = set(
+    re.findall(
+        r'pub const ([fp]\d+_commitment): ByteArray = #"' + identity + '"', key.decode()
+    )
+)
+assert sum(point in known_identities for group in groups for point, _ in group) == 9
 for group_no, group in enumerate(groups):
     arity = len(group[0][1])
-    for start in range(0, len(group), 32):
-        part = group[start : start + 32]
+    cuts = (
+        [0, 36, 64, 69]
+        if args.pack_openings and group_no == 0
+        else [*range(0, len(group), 32), len(group)]
+    )
+    for start, stop in zip(cuts, cuts[1:]):
+        part = group[start:stop]
         exprs = []
         for point, evals in part:
             assert len(evals) == arity
-            exprs.append("(" + point + ", [" + ", ".join(evals) + "])")
+            # Only key constants can take the shortcut. Each row still advances its power and scalar sums.
+            encoded_point = (
+                '#""' if args.skip_identities and point in known_identities else point
+            )
+            exprs.append("(" + encoded_point + ", [" + ", ".join(evals) + "])")
         initial = "zero" if not start else f"decompress(sum_g_{group_no})"
         sums = ", ".join(
             [
@@ -274,6 +312,11 @@ let (point, sums, _) = list.foldl(rows, ({initial}, [{sums}], scale(x1,{start}))
     (addG1(point,scaleG1(decompress(p),power)), list.map2(sums,es,fn(a,e) {{add(a,mul(e,power))}}), mul(power,x1))
   }})
 list.foldl(sums, builtin.append_bytearray(old,compress(point)), fn(s,b) {{builtin.append_bytearray(b,to_bytes(s))}})"""
+        if args.skip_identities and any(point in known_identities for point, _ in part):
+            body = body.replace(
+                "addG1(point,scaleG1(decompress(p),power))",
+                'if p == #"" { point } else { addG1(point,scaleG1(decompress(p),power)) }',
+            )
         emit(
             f"Opening set {group_no + 1}, terms {start + 1}-{start + len(part)}",
             dependencies(body),
@@ -302,7 +345,17 @@ let combined = list.foldl(list.zip([{", ".join(f"sum_g_{g}" for g in range(5))},
 let right = addG1(combined,addG1(scaleG1(decompress(neg_g1_generator),v),scaleG1(decompress(pi_term),x3)))
 expect final_exponentiation(miller_loop(decompress(pi_term),g2_const),miller_loop(right,generatorG2))
 #"" """
-emit("Final pairing", dependencies(final), at)
+if args.round_table:
+    (lib / "round_table.ak").write_text(rotation_table(key.decode(), points))
+    final = final.replace(
+        f"compute_f_eval({points}, {q}, x2, x3, {proof_q})",
+        f"round_table.evaluate(x,x2,x3,{q},{proof_q})",
+    )
+emit(
+    "Final pairing",
+    dependencies(final),
+    ("use round_table\n" if args.round_table else "") + at,
+)
 
 emit("Record vote (ballot acceptance fixture)", '#""')
 # The archive unlocks after the fixture deadline with the seed owner's signature.
@@ -316,7 +369,7 @@ native_prefix = (
 # Combine consecutive pieces when the resulting published script and its mint both fit.
 pieces = names
 names = []
-for group in [
+layout = [
     [0, 1, 2, 3],
     [4],
     [5],
@@ -327,7 +380,13 @@ for group in [
     [13, 14, 15],
     [16, 17],
     [18],
-]:
+]
+if args.share_gates:
+    layout = [[0, 1, 2], [3], [4, 5], [6, 7], [8, 9], [10, 11, 12], [13, 14], [15]]
+if args.pack_openings:
+    layout = [[0, 1, 2], [3], [4, 5], [6, 7], [8, 9, 10], [11, 12, 13, 14], [15]]
+assert [j for group in layout for j in group] == list(range(len(pieces)))
+for group in layout:
     module = f"receipt_{len(names):02d}"
     label = " / ".join(pieces[j][1] for j in group)
     components = [pieces[j][0] for j in group]
@@ -344,6 +403,24 @@ for i, (module, label) in enumerate(names):
         else """expect old == #""
     expect list.any(tx.inputs, fn(input) { input.output_reference.transaction_id == builtin.slice_bytearray(0,32,seed) && input.output.address.payment_credential == VerificationKey(owner) && input.output_reference.output_index == 0 })"""
     )
+    redeemer = "(List<ByteArray>,ByteArray,ByteArray)"
+    unpack = "let (words,seed,old) = r"
+    datum_import = ""
+    if args.cache_proof:
+        redeemer = "(ByteArray,ByteArray)"
+        datum_import = ", InlineDatum"
+        candidates = (
+            "tx.outputs"
+            if i == 0
+            else "list.map(tx.inputs, fn(input) { input.output })"
+            if i == len(names) - 1
+            else "list.map(tx.reference_inputs, fn(input) { input.output })"
+        )
+        unpack = f"""let (seed,old) = r
+          expect Some(cache) = list.find({candidates},fn(o) {{ when o.datum is {{ InlineDatum(_) -> True
+              _ -> False }} }})
+          expect InlineDatum(content) = cache.datum
+          expect words: List<ByteArray> = content"""
     (validators / ("mint_" + module + ".ak")).write_text(
         f"""
 use aiken/builtin
@@ -351,11 +428,11 @@ use aiken/collection/list
 use aiken/interval
 use cardano/address.{{Script, VerificationKey}}
 use cardano/assets
-use cardano/transaction.{{Transaction}}
+use cardano/transaction.{{Transaction{datum_import}}}
 use {module} as computation
 validator attest(previous: ByteArray) {{
-  mint(r: (List<ByteArray>,ByteArray,ByteArray), policy: ByteArray, tx: Transaction) {{
-    let (words,seed,old) = r
+  mint(r: {redeemer}, policy: ByteArray, tx: Transaction) {{
+    {unpack}
     expect builtin.length_of_bytearray(seed) == 60
     expect interval.is_entirely_before(tx.validity_range, {deadline_ms})
     let owner = builtin.slice_bytearray(32,28,seed)
