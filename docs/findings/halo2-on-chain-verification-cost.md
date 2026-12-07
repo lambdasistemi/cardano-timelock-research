@@ -322,3 +322,8 @@ size limits. Reducing the row count alone cannot remove the cost of the opening 
 Reopening the route requires a different verifier or proof layout and a new end-to-end
 measurement that fits all three limits. Whether to adopt a different proof or ballot
 rule is a decision for the ballot maintainer.
+
+A follow-up verified two retained proofs across nine signed minting transactions each.
+A tenth transaction consumed the final attestation in a ballot fixture. The ten fees
+totalled 10.63–10.64 ADA per vote.
+[Staged verification, transaction costs and reproduction](halo2-staged-verification.md)
