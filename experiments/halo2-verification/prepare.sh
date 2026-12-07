@@ -24,8 +24,9 @@ for patch in "$source_dir/emit-example.patch" "$source_dir/multiplication-domain
     fi
 done
 cp "$source_dir/Cargo.lock" "$gen/"
+cp "$source_dir/emit_retained.rs" "$gen/examples/"
 mkdir -p "$eval_repo/onchain-evaluation/examples"
 cp "$source_dir/measure_mint.rs" "$eval_repo/onchain-evaluation/examples/"
-cargo build --manifest-path "$gen/Cargo.toml" --locked --release --jobs 8 --bin estimate --example bls12381 --example simple_mul
+cargo build --manifest-path "$gen/Cargo.toml" --locked --release --jobs 8 --bin estimate --example bls12381 --example simple_mul --example emit_retained
 cargo build --manifest-path "$eval_repo/Cargo.toml" --locked --release --jobs 8 \
     -p verifiable-encryption-onchain-evaluation --example measure_mint

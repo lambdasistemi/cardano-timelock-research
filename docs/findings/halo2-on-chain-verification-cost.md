@@ -1,22 +1,77 @@
 # Can one Cardano transaction verify a Halo2 proof that a sealed vote opens?
 
-**The measured verifier already exceeds all three transaction limits at `k = 16`.**
-It checks a BLS12-381 foreign-field example. One valid proof took 17.98 billion steps,
-18.08 million memory units and 68,959 bytes in a signed transaction. Mainnet allows
-10 billion steps, 16.5 million memory units and 16,384 bytes. The proof itself is only
-5,376 bytes. The compiled minting policy alone is 62,785 bytes, so an ordinary
-transaction also cannot publish it as a reference script. Referencing a script would
-still charge the transaction for executing it. At the same `k`, a native-field
-multiplication proof fit in a 7,804-byte transaction using 5.34 billion steps. Circuit
-layout changes the answer even with the row count held fixed.
+**No for the measured vote circuit on either network.** Checking one valid
+vote-opening proof took **22.98–23.01 billion steps**, against a 10-billion-step
+limit. It used **21.27–21.37 million memory units**, against 16.5 million on mainnet
+and 17.5 million on preprod. The signed minting transaction was
+**79,927 bytes**, against a 16,384-byte limit. The proof occupies only 7,376 bytes.
+The compiled validator occupies 71,416 bytes, so an ordinary transaction cannot publish
+it as a reference script either. Referencing a script would still charge for executing it.
 
-The example proves knowledge of two scalars whose product times a public generator is
-a given G1 point. The vote requires a G2 multiplication, a target-group power and the
-hashes binding the ciphertext to the vote. The examples below price the relevant field
-arithmetic and wider layouts. An exact budget for the complete vote needs its circuit,
-verification key, public inputs and valid proof. [Statement of the vote](ways-to-guarantee-a-vote-opens.md)
+## The voter's proof
 
-## A proof in a transaction
+The `SealedVoteOpens` prototype seals a 32-byte vote to quicknet round 1000. The prover
+knows the vote and random `sigma`. The circuit checks the G2 point `U`, the target-group
+power and its serialized hash used in `V`, and the mask in `W`. Its 12 public scalars
+encode these three ciphertext components. The prototype covers encryptions for which
+the first rejection-sampling candidate is valid. The fixture treats the plaintext as
+an opaque message. Additional ballot rules about choice, amount or a separate commitment
+would need their own checks. [Statement of the vote](ways-to-guarantee-a-vote-opens.md)
+
+The round fixes the base used in the five-bit exponentiation windows. Both circuits use
+four parallel range-check columns. The power-only circuit exposes the 576 result bytes
+in 19 public scalars. The whole circuit hashes them internally. The extracted keys and
+the estimator agreed on the proof sizes and the counts below. The Midnight layout
+report includes the 18 permutation columns in its fixed-column total.
+
+| Extracted or measured | Target-group power | Whole vote |
+|---|---:|---:|
+| Domain exponent `k` | 17 | 18 |
+| Assigned rows / domain rows | 109,738 / 131,072 | 172,507 / 262,144 |
+| Advice / fixed including permutation | 15 / 43 | 15 / 58 |
+| Lookup arguments / maximum gate degree | 5 / 5 | 7 / 5 |
+| Distinct column queries / opening point sets | 67 / 5 | 88 / 5 |
+| Public scalars | 19 | 12 |
+| Proof / compressed inner verification key, bytes | 6,288 / 2,074 | 7,376 / 2,794 |
+| Compiled minting policy, bytes | 65,054 | 71,416 |
+
+The proving prototype's default transcript uses keyed Blake2b-512. We used the
+generator's `CardanoFriendlyBlake2b` transcript to produce two fresh proofs for
+each circuit, and verified each in Rust before generating Aiken. Both serialized keys
+matched the proving experiment's keys byte for byte. The library supplies an empty
+committed-instance column whose commitment is the identity. Passing this identity
+to the emitter and using `--ci` in the estimate accounts for a 32-byte evaluation.
+The generic layout report counts 6,256 and 7,344 proof bytes before that evaluation.
+
+| Local phase-two evaluation | Power, proof 1 | Power, proof 2 | Vote, proof 1 | Vote, proof 2 |
+|---|---:|---:|---:|---:|
+| Aiken unit test, steps | 19,889,147,653 | 19,806,590,509 | 22,859,018,696 | 22,888,565,306 |
+| Aiken unit test, memory | 20,527,951 | 20,265,815 | 21,173,467 | 21,267,362 |
+| Signed transaction, steps | 20,020,256,806 | 19,937,317,432 | 22,975,841,063 | 23,005,535,633 |
+| Signed transaction, memory | 20,661,966 | 20,399,830 | 21,272,934 | 21,366,829 |
+| Signed transaction, ledger bytes | 72,679 | 72,679 | 79,927 | 79,927 |
+| Calculated fee, lovelace | 5,988,913 | 5,967,808 | 6,556,176 | 6,563,735 |
+
+Each generated verifier accepted the genuine proof and passed three rejection tests.
+The vote minting policy hash was `0952528378ac8cbdb2becbbd321eadb9f5b2f12d6754f77402160712`.
+The power-only policy hash was `8efb49cf7cd7c9c938cfdf450f611871bfbe40536ee694da800d60aa`.
+The signed fixture mints one token, with its name derived from the redeemer. The mint
+is an application of the generated verifier and does not implement ballot state
+transitions. Its fee is the price formula applied to an over-limit transaction. The
+local evaluation used a raised counting budget to let the program finish under the
+recorded network cost vector. A single proof already exceeds the limits before
+adding other ballot validators. No transaction was submitted.
+
+```mermaid
+flowchart LR
+  inputs["Ciphertext · 12 public scalars"] --> mint["Minting policy"]
+  proof["7,376-byte proof"] --> mint
+  key["Round-specific verification key"] --> script["71,416-byte compiled script"]
+  script --> mint
+  mint --> result["Signed transaction · 79,927 bytes"]
+```
+
+## Two circuits at the same row count
 
 The pinned generator accepts the Midnight implementation of Halo2 with KZG commitments
 over BLS12-381, the Halo2 multi-opening protocol and the generator's unkeyed
@@ -33,7 +88,6 @@ takes the proof and public inputs from the redeemer, checks the name of the mint
 and verifies the proof. The transaction contains a funding input, collateral, a token
 output, a signature and the inline verifier. A local phase-two evaluation ran with the
 preprod Plutus V3 cost model and a raised counting budget so the verifier could finish.
-No transaction was submitted.
 
 | Cost for one valid proof | First proof | Second proof | Mainnet limit | Preprod limit |
 |---|---:|---:|---:|---:|
@@ -71,6 +125,8 @@ evaluations to the proof. [Estimator implementation](https://github.com/input-ou
 | Layout, at each of k = 16…24 | Proof bytes | Key bytes | Terms in opening sums | Steps for opening terms and final pairing alone |
 |---|---:|---:|---:|---:|
 | Native arithmetic, one range column | 2,464 | 1,162 | 37 | 5,664,570,391 |
+| Power, 19 inputs and identity commitment | 6,288 | 2,074 | 82 | 11,530,026,226 |
+| Vote, 12 inputs and identity commitment | 7,376 | 2,794 | 103 | 14,267,238,949 |
 | Measured G1 example | 5,376 | 2,074 | 73 | 10,356,935,059 |
 | BLS12-381 and SHA-256, two range columns | 6,704 | 2,746 | 95 | 13,224,491,245 |
 | Same, eight range columns | 8,528 | 2,746 | 113 | 15,570,673,579 |
@@ -95,7 +151,7 @@ steps each and the final check costs 333,849,714. Thus the modeled subtotal is
 `130,343,463 × terms + 841,862,260`. At **71 terms** this subtotal alone exceeds
 10 billion. A smaller subtotal leaves the rest of the verifier to price. For the G1
 example the key extraction confirmed the estimated opening group sizes of 49, 3, 5, 5
-and 11. The other layouts use estimated counts. [Aiken opening sum](https://github.com/input-output-hk/plutus-halo2-verifier-gen/blob/b95783e64082185f8cbffcf070df2358bab4275b/aiken-verifier/aiken_halo2/lib/halo2_kzg.ak) · [Ledger order of cost parameters](https://github.com/IntersectMBO/plutus/blob/eb881523adceddff5a68b2b1975467aa449b1b7b/plutus-ledger-api/src/PlutusLedgerApi/V3/ParamName.hs)
+and 11. The power and vote keys confirmed 82 and 103 terms. The remaining layouts use estimated counts. [Aiken opening sum](https://github.com/input-output-hk/plutus-halo2-verifier-gen/blob/b95783e64082185f8cbffcf070df2358bab4275b/aiken-verifier/aiken_halo2/lib/halo2_kzg.ak) · [Ledger order of cost parameters](https://github.com/IntersectMBO/plutus/blob/eb881523adceddff5a68b2b1975467aa449b1b7b/plutus-ledger-api/src/PlutusLedgerApi/V3/ParamName.hs)
 
 There is a smaller row-dependent cost. The emitted verifier computes
 `x^(2^k - 1) × x` from a transcript challenge. Nine isolated Aiken tests used the
@@ -145,6 +201,18 @@ exp=experiments/halo2-verification
 work=target/verification
 export CARGO_HOME="$PWD/target/cargo-home"
 bash "$exp/prepare.sh"
+
+# Rebuild the exact policies and verify both retained proofs per statement.
+for relation in vote power; do
+  taskset -c 3-7,9-11 python3 "$exp/measure.py" "$work/$relation-eight" --statement "$relation" --fixture eight
+  taskset -c 3-7,9-31,35-39,41-63 python3 "$exp/measure.py" "$work/$relation-all" --statement "$relation" --fixture all
+done
+
+# Get the shape-only estimates for the two statements.
+"$work/generator/target/release/estimate" --pi 19 --ci --bls12-381 --nr-pow2 4
+"$work/generator/target/release/estimate" --pi 12 --ci --bls12-381 --sha256 --nr-pow2 4
+
+# Reproduce the foreign-field example, layout sweep and domain-size tests.
 taskset -c 3-7,9-11 python3 "$exp/measure.py" "$work/eight"
 taskset -c 3-7,9-31,35-39,41-63 python3 "$exp/measure.py" "$work/all"
 
@@ -163,12 +231,45 @@ for proof in mul-eight mul-all; do
 done
 ```
 
-Each output directory must be new. It receives the estimator commands and results
+Each output directory must be new. The example runs record estimator commands and results
 in `sweep.out`, the extracted key counts in `generate.out`, Aiken test results
 in `check.out` and `domain.out`, and the evaluated signed transaction figures in
 `mint.out`. The measuring script prints elapsed time and peak resident memory for
 each command using Linux `wait4`. Preparation uses locked Cargo dependencies.
 [Measurement sources and retained proofs](../../experiments/halo2-verification)
+
+For the exact statements, `generate.out` records estimates alongside the counts extracted
+from the key. `check.out` records the generated Aiken tests, and `mint.out` records the
+signed transaction evaluated with the network cost vector. The retained files are the
+compressed Midnight verification keys, followed in separate files by the proofs and public
+inputs. The SHA-256 digests of the power and vote keys are respectively
+`17fc0666bc3ab5cd717343869524e4193d3f9e006671122face101996183fc48` and
+`f2535a7424c5c7d82cb135d952e8dc9c3d82041303a4e91049b1542a7b60bbcb`.
+The extra 19 bytes in these files carry Midnight's architecture, domain and input metadata.
+
+To regenerate a **fresh** witness and proof, use the proving experiment's circuit
+source with the same window and range configuration. The commands below run from the
+repository root in the same Nix shell. Set `relation=power` to reproduce the isolated
+power. Use a fresh output directory for each run. Key setup uses known randomness only
+for this measurement.
+
+```bash
+git clone --branch experiment/halo2-proving-cost \
+  https://github.com/lambdasistemi/cardano-timelock-research.git "$work/proving-source"
+bash "$exp/prepare-prover.sh" "$work/proving-source/experiments/halo2-voter-proof"
+root=$PWD
+relation=vote
+driver="$root/$work/voter-proof/target/release"
+keys="$root/$work/keys-$relation"
+taskset -c 3-7,9-31,35-39,41-63 "$driver/measure" "$relation" keys 5 4 "$keys"
+cmp "$keys/verification-key-compressed" "$exp/fixtures/$relation/verification-key.bin"
+mkdir "$work/fresh-$relation"
+git -C "$work/generator" archive HEAD aiken-verifier | tar -x -C "$work/fresh-$relation"
+(cd "$work/fresh-$relation" && taskset -c 3-7,9-11 "$driver/cardano" "$relation" 5 4 "$keys")
+(cd "$work/fresh-$relation/aiken-verifier/aiken_halo2" && aiken check -t silent -m 'proof_verifier.{check_}' && aiken build -t silent)
+"$work/evaluation/target/release/examples/measure_mint" "$work/fresh-$relation" \
+  "$exp/preprod-330.json" "$work/fresh-$relation/redeemer.hex"
+```
 
 The machine was `epyc`, an AMD EPYC 7502P with 32 physical cores, 64 hardware threads,
 251 GiB total memory and about 90 GiB available at the initial check
@@ -194,12 +295,23 @@ evaluate took 5.530 / 1.400 / 1.069 / 0.062 seconds on eight CPUs, peaking at
 2.427 / 1.239 / 0.943 / 0.061 seconds and peaked at
 176,576 / 89,116 / 86,476 / 14,672 KiB.
 
+For the exact proof runs, the first number is elapsed seconds and the second is peak
+RSS in KiB. The first stage loads prebuilt circuit keys, makes a Cardano-compatible
+proof, verifies it in Rust and emits the verifier. These are local preparation and
+evaluation costs. The transaction table above gives the ledger costs.
+
+| Stage | Power, 8 CPUs | Power, 56 CPUs | Vote, 8 CPUs | Vote, 56 CPUs |
+|---|---:|---:|---:|---:|
+| Make proof and emit policy | 27.71 / 1,869,424 | 18.42 / 2,036,144 | 63.99 / 4,707,984 | 38.31 / 5,002,308 |
+| Four Aiken checks | 16.725 / 170,036 | 16.145 / 196,972 | 19.723 / 185,420 | 22.518 / 203,780 |
+| Compile minting policy and profiler | 11.142 / 152,996 | 9.464 / 168,704 | 10.967 / 160,568 | 11.293 / 180,824 |
+| Build and evaluate signed mint | 0.374 / 14,376 | 0.549 / 14,148 | 0.414 / 15,400 | 0.412 / 15,400 |
+
 ## Decision for the ballot maintainer
 
-The measured Aiken verifier closes the direct, single-transaction route for this
-foreign-field layout from the smallest domain tested. The combined curve and hash
-layouts also exceed the step limit on their modeled opening work alone. There is no
-universal cutoff in rows. Reopening this route needs a concrete compatible verifier
-and vote proof that fit the step and memory limits, plus a transaction small enough
-to carry or publish the verifier. Adoption of a different proof or ballot rule
-belongs with the ballot maintainer.
+The current generated Aiken verifier closes the direct, single-transaction route for
+this vote circuit. The target-group power alone also exceeds the step, memory and
+size limits. Reducing the row count alone cannot remove the cost of the opening sums.
+Reopening the route requires a different verifier or proof layout and a new end-to-end
+measurement that fits all three limits. Whether to adopt a different proof or ballot
+rule is a decision for the ballot maintainer.

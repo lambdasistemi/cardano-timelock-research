@@ -38,10 +38,20 @@ def run(directory, label, command, cwd):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--multiplication",
         action="store_true",
         help="measure native multiplication at k=16",
+    )
+    mode.add_argument(
+        "--statement", choices=["power", "vote"], help="verify a retained circuit proof"
+    )
+    parser.add_argument(
+        "--fixture",
+        choices=["eight", "all"],
+        default="eight",
+        help="select the retained proof from the specified CPU run",
     )
     args = parser.parse_args()
     directory = args.directory.resolve()
@@ -51,6 +61,21 @@ def main():
     )
     subprocess.run(["tar", "-x", "-C", directory], input=archive, check=True)
     print("logical CPUs:", sorted(os.sched_getaffinity(0)), flush=True)
+    if args.statement:
+        fixtures = SOURCE / "fixtures" / args.statement
+        run(
+            directory,
+            "generate",
+            [
+                GEN / "target/release/examples/emit_retained",
+                args.statement,
+                fixtures / "verification-key.bin",
+                fixtures / (args.fixture + ".hex"),
+            ],
+            directory,
+        )
+        evaluate(directory)
+        return
     estimate = GEN / "target/release/estimate"
     snapshot = SOURCE / "preprod-330.json"
     print(
@@ -70,6 +95,13 @@ def main():
         inputs = (submitter / "serialized_public_input.hex").read_text().strip()
         (directory / "redeemer.hex").write_text(proof + "\n" + inputs)
 
+    evaluate(directory)
+    if not args.multiplication:
+        measure_domain(directory)
+
+
+def evaluate(directory):
+    snapshot = SOURCE / "preprod-330.json"
     project = directory / "aiken-verifier/aiken_halo2"
     cases = json.loads(
         run(
@@ -97,8 +129,6 @@ def main():
         ),
         end="",
     )
-    if not args.multiplication:
-        measure_domain(directory)
 
 
 def measure_domain(directory):
