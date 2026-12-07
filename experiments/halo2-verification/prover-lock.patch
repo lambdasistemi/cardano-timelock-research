@@ -1,0 +1,80 @@
+--- generator/Cargo.lock
++++ voter-proof/Cargo.lock
+@@ -47,7 +47,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
+ dependencies = [
+- "windows-sys 0.101.0",
++ "windows-sys 0.61.2",
+ ]
+
+ [[package]]
+@@ -58,7 +58,7 @@
+ dependencies = [
+  "anstyle",
+  "once_cell_polyfill",
+- "windows-sys 0.101.0",
++ "windows-sys 0.61.2",
+ ]
+
+ [[package]]
+@@ -777,6 +777,28 @@
+ ]
+
+ [[package]]
++name = "halo2-voter-proof"
++version = "0.1.0"
++dependencies = [
++ "anyhow",
++ "blake2b_simd",
++ "ff",
++ "group",
++ "hex",
++ "midnight-circuits",
++ "midnight-curves",
++ "midnight-proofs",
++ "midnight-zk-stdlib",
++ "num-bigint",
++ "num-traits",
++ "plutus-halo2-verifier-gen",
++ "rand",
++ "rand_chacha",
++ "rayon",
++ "sha2",
++]
++
++[[package]]
+ name = "handlebars"
+ version = "6.4.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1938,12 +1960,6 @@
+ checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+ [[package]]
+-name = "windows-link"
+-version = "0.101.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+-
+-[[package]]
+ name = "windows-sys"
+ version = "0.59.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1958,16 +1974,7 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
+ dependencies = [
+- "windows-link 0.2.1",
+-]
+-
+-[[package]]
+-name = "windows-sys"
+-version = "0.101.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+-dependencies = [
+- "windows-link 0.101.0",
++ "windows-link",
+ ]
+
+ [[package]]

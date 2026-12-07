@@ -1,0 +1,51 @@
+diff --git a/examples/bls12381.rs b/examples/bls12381.rs
+index 4f1f7d2..2bad134 100644
+--- a/examples/bls12381.rs
++++ b/examples/bls12381.rs
+@@ -1,6 +1,6 @@
+ use anyhow::{Context as _, Result, anyhow};
+ use ff::Field;
+-use group::Group;
++use group::{Curve, Group, GroupEncoding};
+ use log::info;
+ use rand::prelude::StdRng;
+ use rand_core::SeedableRng;
+@@ -152,5 +152,38 @@ fn main() -> Result<()> {
+         CircuitConfig::default(),
+     )?;
+
++    let cs = vk.cs();
++    println!(
++        "k={k} advice={} fixed={} lookups={} gate_degree={} public_inputs={} proof_bytes={}",
++        cs.num_advice_columns(),
++        cs.num_fixed_columns(),
++        cs.lookups().len(),
++        cs.degree(),
++        formatted_instance.len(),
++        proof.len()
++    );
++    let commitment = Some(G1Projective::identity());
++    let mut words = vec![
++        hex::encode(&proof),
++        hex::encode(G1Projective::identity().to_affine().to_bytes()),
++    ];
++    words.extend(
++        formatted_instance
++            .iter()
++            .map(|x| hex::encode(x.to_bytes_be())),
++    );
++    std::fs::write("redeemer.hex", words.join("\n"))?;
++    let mut invalid = proof.clone();
++    let opening_offset = proof.len() - 48;
++    invalid[opening_offset..]
++        .copy_from_slice(G1Projective::generator().to_affine().to_bytes().as_ref());
++    plutus_halo2_verifier_gen::plutus_gen::generate_aiken_verifier(
++        &params,
++        &vk,
++        None,
++        &formatted_instance,
++        commitment,
++        Some((proof, invalid)),
++    )?;
+     Ok(())
+ }
