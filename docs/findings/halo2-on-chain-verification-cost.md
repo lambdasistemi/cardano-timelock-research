@@ -6,7 +6,9 @@ It checks a BLS12-381 foreign-field example. One valid proof took 17.98 billion 
 10 billion steps, 16.5 million memory units and 16,384 bytes. The proof itself is only
 5,376 bytes. The compiled minting policy alone is 62,785 bytes, so an ordinary
 transaction also cannot publish it as a reference script. Referencing a script would
-still charge the transaction for executing it.
+still charge the transaction for executing it. At the same `k`, a native-field
+multiplication proof fit in a 7,804-byte transaction using 5.34 billion steps. Circuit
+layout changes the answer even with the row count held fixed.
 
 The example proves knowledge of two scalars whose product times a public generator is
 a given G1 point. The vote requires a G2 multiplication, a target-group power and the
@@ -46,6 +48,16 @@ Both proofs use the same policy hash, `9c6da90ac568c24347f5185611c1874ced4d5d549
 Each of the four generated tests ran and passed, including rejection with changed inputs.
 Replaying each saved proof on either CPU allocation gave identical transaction figures
 for that proof. The fees illustrate the price formula for an over-limit transaction.
+
+### A circuit that fits at the same row count
+
+The upstream native multiplication example uses two advice columns and no lookup
+arguments. We gave its key generator the same domain of 65,536 rows. Its 1,120-byte
+proof and 6,102-byte minting policy fit together. On the eight-CPU run the signed mint
+used 5,344,929,920 steps, 5,548,071 memory units and 7,804 bytes (1,204,251 lovelace).
+On the 56-CPU run it used 5,343,967,631 steps, 5,544,153 memory units and the same
+size (1,203,955 lovelace). All four generated Aiken tests passed for each proof.
+This control checks the measuring procedure on a layout that fits both networks.
 
 ## What changes with circuit size
 
@@ -141,6 +153,14 @@ for proof in eight all; do
   "$work/evaluation/target/release/examples/measure_mint" \
     "$work/all" "$exp/preprod-330.json" "$exp/fixtures/$proof.hex"
 done
+
+# Native multiplication at the identical domain size.
+taskset -c 3-7,9-11 python3 "$exp/measure.py" --multiplication "$work/mul-eight"
+taskset -c 3-7,9-31,35-39,41-63 python3 "$exp/measure.py" --multiplication "$work/mul-all"
+for proof in mul-eight mul-all; do
+  "$work/evaluation/target/release/examples/measure_mint" \
+    "$work/mul-all" "$exp/preprod-330.json" "$exp/fixtures/$proof.hex"
+done
 ```
 
 Each output directory must be new. It receives the estimator commands and results
@@ -167,6 +187,12 @@ and fuzz 2.2.0.
 | Compile minting policy and profiler | 8.626 / 147,044 | 8.058 / 165,720 |
 | Build and evaluate signed mint | 0.322 / 13,628 | 0.284 / 13,628 |
 | Run nine row-domain tests | 2.528 / 98,548 | 2.340 / 120,204 |
+
+For the native multiplication control the same sequence of generate / check / build /
+evaluate took 5.530 / 1.400 / 1.069 / 0.062 seconds on eight CPUs, peaking at
+176,508 / 74,288 / 66,928 / 15,184 KiB respectively. On 56 CPUs it took
+2.427 / 1.239 / 0.943 / 0.061 seconds and peaked at
+176,576 / 89,116 / 86,476 / 14,672 KiB.
 
 ## Decision for the ballot maintainer
 

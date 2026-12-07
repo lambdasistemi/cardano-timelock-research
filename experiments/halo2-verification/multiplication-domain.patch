@@ -1,0 +1,25 @@
+diff --git a/examples/simple_mul.rs b/examples/simple_mul.rs
+index 6e42f7f..0237351 100644
+--- a/examples/simple_mul.rs
++++ b/examples/simple_mul.rs
+@@ -7,7 +7,7 @@ use rand_core::SeedableRng;
+ use midnight_curves::{Base, Bls12, BlsScalar as Scalar};
+ use midnight_proofs::{
+     plonk::{
+-        ProvingKey, VerifyingKey, create_proof, k_from_circuit, keygen_pk, keygen_vk, prepare,
++        ProvingKey, VerifyingKey, create_proof, k_from_circuit, keygen_pk, keygen_vk_with_k, prepare,
+     },
+     poly::{
+         commitment::Guard,
+@@ -57,9 +57,9 @@ fn main() -> Result<()> {
+     let seed = [0u8; 32]; // UNSAFE, constant seed is used for testing purposes
+     let mut rng: StdRng = SeedableRng::from_seed(seed);
+
+-    let k: u32 = k_from_circuit(&circuit);
++    let k: u32 = k_from_circuit(&circuit).max(16);
+     let kzg_params: Params = get_or_create_kzg_params(k, rng.clone())?;
+-    let vk: VerifyingKey<Scalar, KZG> = keygen_vk(&kzg_params, &circuit)?;
++    let vk: VerifyingKey<Scalar, KZG> = keygen_vk_with_k(&kzg_params, &circuit, k)?;
+     let pk: ProvingKey<Scalar, KZG> = keygen_pk(vk.clone(), &circuit)?;
+
+     let mut transcript = CTranscript::init();
