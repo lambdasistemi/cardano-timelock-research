@@ -22,7 +22,7 @@ can withhold.
 
 This repository decides whether that can work, and at what cost, before the ballot
 depends on it. The ballot is designed in
-[cardano-secret-ballot](../cardano-secret-ballot), and the encryption it would replace
+[cardano-secret-ballot](https://github.com/lambdasistemi/cardano-secret-ballot), and the encryption it would replace
 comes from
 [cardano-verifiable-encryption](https://github.com/lambdasistemi/cardano-verifiable-encryption).
 
