@@ -23,6 +23,8 @@ variants = {
     "round-table": cache + skip + factored + table,
     "packed-direct": skip + factored + table + pack,
     "packed-cache": cache + skip + factored + table + pack,
+    "common-direct": skip + factored + table + pack + ["--either-source"],
+    "common-cache": cache + skip + factored + table + pack + ["--either-source"],
 }
 
 
@@ -34,6 +36,7 @@ def main():
     out = args.directory.resolve()
     out.mkdir()
     states = {}
+    common_policies = {}
     for variant, options in variants.items():
         dest = out / variant
         command = [sys.executable, HERE / "run.py", dest, args.fixture, *options]
@@ -57,6 +60,8 @@ def main():
         rows = list(map(json.loads, raw.splitlines()))
         mints = [r for r in rows if "stage" in r]
         assert [r["stage"] for r in mints] == list(range(len(mints)))
+        if "--either-source" in options:
+            common_policies[variant] = [r["policy_id"] for r in mints]
         assert mints[-1]["label"].startswith("Record vote")
         assert any(r.get("prior_stages_accepted") == len(mints) - 2 for r in rows)
         assert (
@@ -76,10 +81,11 @@ def main():
                     file=f,
                 )
         print(variant, sum(r["fee"] for r in mints), flush=True)
+    assert common_policies["common-direct"] == common_policies["common-cache"]
     for group in [
         ["baseline", "identities", "proof-cache", "both"],
         ["shared-gates", "round-table"],
-        ["packed-direct", "packed-cache"],
+        ["packed-direct", "packed-cache", "common-direct", "common-cache"],
     ]:
         assert all(states[n] == states[group[0]] for n in group)
 

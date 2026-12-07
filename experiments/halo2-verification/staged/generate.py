@@ -18,6 +18,7 @@ parser.add_argument("--skip-identities", action="store_true")
 parser.add_argument("--share-gates", action="store_true")
 parser.add_argument("--round-table", action="store_true")
 parser.add_argument("--pack-openings", action="store_true")
+parser.add_argument("--either-source", action="store_true")
 args = parser.parse_args()
 if args.pack_openings and not args.share_gates:
     parser.error("packing uses the factored gate layout")
@@ -406,7 +407,8 @@ for i, (module, label) in enumerate(names):
     redeemer = "(List<ByteArray>,ByteArray,ByteArray)"
     unpack = "let (words,seed,old) = r"
     datum_import = ""
-    if args.cache_proof:
+    source_type = ""
+    if args.cache_proof or args.either_source:
         redeemer = "(ByteArray,ByteArray)"
         datum_import = ", InlineDatum"
         candidates = (
@@ -421,6 +423,22 @@ for i, (module, label) in enumerate(names):
               _ -> False }} }})
           expect InlineDatum(content) = cache.datum
           expect words: List<ByteArray> = content"""
+        if args.either_source:
+            redeemer = "(ProofSource,ByteArray,ByteArray)"
+            source_type = (
+                "pub type ProofSource { Delivered(List<ByteArray>) Cached(Int) }\n"
+            )
+            unpack = f"""let (source,seed,old) = r
+            let words = when source is {{
+              Delivered(words) -> words
+              Cached(index) -> {{
+                expect index >= 0
+                expect Some(cache) = list.at({candidates},index)
+                expect InlineDatum(content) = cache.datum
+                expect result: List<ByteArray> = content
+                result
+              }}
+            }}"""
     (validators / ("mint_" + module + ".ak")).write_text(
         f"""
 use aiken/builtin
@@ -430,7 +448,7 @@ use cardano/address.{{Script, VerificationKey}}
 use cardano/assets
 use cardano/transaction.{{Transaction{datum_import}}}
 use {module} as computation
-validator attest(previous: ByteArray) {{
+{source_type}validator attest(previous: ByteArray) {{
   mint(r: {redeemer}, policy: ByteArray, tx: Transaction) {{
     {unpack}
     expect builtin.length_of_bytearray(seed) == 60

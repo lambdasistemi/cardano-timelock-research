@@ -20,6 +20,7 @@ parser.add_argument("--skip-identities", action="store_true")
 parser.add_argument("--share-gates", action="store_true")
 parser.add_argument("--round-table", action="store_true")
 parser.add_argument("--pack-openings", action="store_true")
+parser.add_argument("--either-source", action="store_true")
 args = parser.parse_args()
 options = [
     option
@@ -29,6 +30,7 @@ options = [
         ("--share-gates", args.share_gates),
         ("--round-table", args.round_table),
         ("--pack-openings", args.pack_openings),
+        ("--either-source", args.either_source),
     ]
     if active
 ]
@@ -84,6 +86,7 @@ run(
         HERE.parent / "preprod-330.json",
         fixture,
         *(["--cache-proof"] if args.cache_proof else []),
+        *(["--either-source"] if args.either_source else []),
     ],
     out,
 )

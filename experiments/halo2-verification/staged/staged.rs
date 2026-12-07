@@ -165,6 +165,7 @@ struct Receipt {
     token: Option<(PolicyId, Vec<u8>)>,
 }
 struct Context<'a> {
+    either_source: bool,
     cache_proof: bool,
     p: &'a Parameters,
     words: &'a [Vec<u8>],
@@ -237,7 +238,29 @@ impl Context<'_> {
         };
         let collateral = input(2, COLLATERAL);
         let mut fields = Vec::new();
-        if !self.cache_proof {
+        if self.either_source {
+            let source = if self.cache_proof {
+                let index = if first {
+                    1
+                } else {
+                    let candidates = if last { &spent } else { &references };
+                    previous
+                        .cache
+                        .as_ref()
+                        .and_then(|cache| {
+                            candidates.iter().position(|u| {
+                                (u.transaction, u.index)
+                                    == (cache.utxo.transaction, cache.utxo.index)
+                            })
+                        })
+                        .unwrap_or(0)
+                };
+                Data::Constructor(1, vec![Data::Integer(index as i64)])
+            } else {
+                Data::Constructor(0, vec![proof_datum(self.words)])
+            };
+            fields.push(source);
+        } else if !self.cache_proof {
             fields.push(proof_datum(self.words));
         }
         fields.extend([Data::Bytes(self.seed.to_vec()), Data::Bytes(old.to_vec())]);
@@ -327,7 +350,13 @@ impl Context<'_> {
         Err("execution units did not settle".into())
     }
 }
-fn run(dir: &Path, snapshot: &Path, fixture: &Path, cache_proof: bool) -> Result<(), String> {
+fn run(
+    dir: &Path,
+    snapshot: &Path,
+    fixture: &Path,
+    either_source: bool,
+    cache_proof: bool,
+) -> Result<(), String> {
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| e.to_string());
     let bp = read(&dir.join("plutus.json"))?;
     let checks: Value =
@@ -387,6 +416,7 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path, cache_proof: bool) -> Result
             proof[j..].copy_from_slice(&replacement);
         }
         let context = Context {
+            either_source,
             cache_proof,
             p: &p,
             words: &words,
@@ -498,6 +528,9 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path, cache_proof: bool) -> Result
                     "bytes":ledger_size(&m.signed.bytes),"fee":m.signed.fee,"archive_deposit":m.deposit,
                     "script_bytes":stage.script.0.len(),"publish_bytes":stage.publish_bytes,"publish_fee":stage.publish_fee,
                     "reference_deposit":stage.deposit,"id":hex(&m.signed.id)});
+                if either_source {
+                    record["policy_id"] = json!(hex(&stage.script.hash()));
+                }
                 if cache_proof {
                     record["cache_locked"] = json!(m
                         .next
@@ -520,17 +553,20 @@ fn run(dir: &Path, snapshot: &Path, fixture: &Path, cache_proof: bool) -> Result
 }
 fn main() -> Result<(), String> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let (args, cache_proof) = match args.as_slice() {
-        [rest @ .., opt] if opt == "--cache-proof" => (rest, true),
-        rest => (rest, false),
+    let [dir, snapshot, fixture, options @ ..] = args.as_slice() else {
+        return Err("usage: staged RUN SNAPSHOT FIXTURE [--cache-proof] [--either-source]".into());
     };
-    let [dir, snapshot, fixture] = args else {
-        return Err("usage: staged RUN SNAPSHOT FIXTURE [--cache-proof]".into());
-    };
+    if options
+        .iter()
+        .any(|o| o != "--cache-proof" && o != "--either-source")
+    {
+        return Err("unrecognized proof source option".into());
+    }
     run(
         Path::new(dir),
         Path::new(snapshot),
         Path::new(fixture),
-        cache_proof,
+        options.iter().any(|o| o == "--either-source"),
+        options.iter().any(|o| o == "--cache-proof"),
     )
 }
