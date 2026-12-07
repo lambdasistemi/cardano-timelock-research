@@ -4,11 +4,13 @@
 ([on-chain decryption is impossible](on-chain-decryption-is-impossible.md)). Which other
 ways could guarantee it, and which of them fit Cardano?
 
-**Answer so far.** None is impossible in principle, and two remain open. A proof by every
+**Answer so far.** None is impossible in principle. A proof by every
 voter that their vote opens is measured, by analogy, at several gigabytes of proving key
 and about a minute on a 32-core server. That is far beyond a voter's laptop with
 Groth16, and unknown with Halo2. A proof by a watcher that a cheating vote does not open
-moves the cost from every honest voter to whoever catches a cheat. The rest are closed,
+moves the cost from every honest voter to whoever catches a cheat. A committee releasing
+scheduled keys on Jubjub replaces drand and makes the voter's proof the existing cheap
+circuit. A general-purpose proving machine stays open but unlikely; the rest are closed,
 each for the reason given.
 
 The limit used to call a route closed for voters: one vote proven on a laptop with at
@@ -44,6 +46,7 @@ target group to a 255-bit power, is the expensive part.
 | Folding schemes (Nova and its successors) | **closed for now** | They make the repeated squarings cheaper, but their final proof relies on a cycle of curves. BLS12-381 has none that Cardano verifies. |
 | A general-purpose proving machine with BLS12-381 support, wrapped for Cardano | **open, unlikely** | Such machines prove pairings with built-in acceleration and fit a laptop. Their proofs must be wrapped into a BLS12-381 Groth16 proof to verify on Cardano, and the common wrappers target BN254. The inner proofs are usually not zero knowledge, so wrapping on a server could reveal the vote. Needs a source for a BLS12-381 wrapper that keeps the vote secret. |
 | Replace the time-lock with an encryption the chain checks with pairings | **closed** | The chain compares pairing values built from public points. Anything it could compare with the mask before the round is something anyone could compute before the round, so the mask would leak. After the round, it needs the bytes of a pairing value, which Plutus never exposes. |
+| A committee releasing scheduled keys on Jubjub, in place of drand | **open, promising** | See "A committee of scheduled keys" below. The voter's proof is the existing fixed-key circuit of cardano-verifiable-encryption, unchanged, so it is cheap. The trust is drand's kind, a threshold of a committee, but the committee has to be organised. |
 | Time-lock puzzles (sequential squaring in an RSA group) | **closed** | Proving a puzzle is well formed is arithmetic modulo a 2048-bit number, emulated, which is worse than the pairing route. Someone must also spend the sequential work to open it. And it drops drand, which was the point. |
 
 ## The measured analogy
@@ -63,6 +66,43 @@ Raising to a 255-bit power in the target group costs the same kind of work as th
 step of a pairing, so the voter's statement sits in the same range. These numbers are
 from another proof system and machine. They place the route but do not replace our own
 measurement.
+
+## A committee of scheduled keys
+
+drand's networks are all pairing-based: `quicknet` on BLS12-381, `evmnet` on BN254 for
+Ethereum's built-ins, and the original chained network on BLS12-381 (the three entries of
+`https://api.drand.sh/chains`, read on 2026-12-07). Time-lock to a beacon needs
+identity-based encryption, because the key of a future round must be usable before that
+round's secret exists, and identity-based encryption needs pairings. Proving such an
+encryption inside a circuit always emulates the pairing curve's base field. No drand
+network avoids that.
+
+A different service avoids it. A committee jointly generates key pairs on Jubjub, one per
+release time, with a threshold scheme so that no member holds a secret alone. It
+publishes the schedule of public keys in advance, and releases each secret key at its
+time. A voter seals their vote to the public key of the release time after the ballot's
+deadline, and proves it opens with the fixed-key circuit of cardano-verifiable-encryption:
+encryption to a known Jubjub key of the preimage of a known hash, which is cheap. At the
+release time, anyone decrypts and reveals, and the chain checks each reveal against its
+sealed vote.
+
+It is a key holder, with three differences from a key holder named by a ballot:
+
+| | Key holder named by the ballot | Committee of scheduled keys |
+|---|---|---|
+| Who holds the secret | one party | a threshold of members, none alone |
+| When it is released | when the holder chooses | at a time fixed in advance, for everyone |
+| Who uses it | one ballot | any ballot or application with that deadline, which the committee need not know about |
+
+Reading early needs a threshold of members to collude, and withholding needs a threshold to
+stall, as with drand. Being reusable and indifferent to the ballots that use it is what
+makes it a public service, not a party to the vote.
+
+Open: whether such a service exists to reuse (Shutter Network releases keys per period for
+transaction privacy, on another curve); how the committee generates and releases keys
+(threshold key generation on Jubjub, release checked by anyone against the published
+public key); and whether the chain needs to check a released key, which costs a Jubjub
+scalar multiplication on chain or nothing if reveals are checked against sealed votes.
 
 ## What this decides
 
