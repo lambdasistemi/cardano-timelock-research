@@ -1,0 +1,6 @@
+lean/.lake/
+result
+result-*
+site/
+/.search-board/
+target/
