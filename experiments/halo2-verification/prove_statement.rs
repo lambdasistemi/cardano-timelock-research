@@ -88,15 +88,21 @@ where
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let [statement, width, columns, directory] = args.as_slice() else {
-        anyhow::bail!("usage: cardano power|vote WINDOW_BITS RANGE_COLUMNS KEY_DIRECTORY");
+    let [statement, width, columns, directory, message @ ..] = args.as_slice() else {
+        anyhow::bail!("usage: cardano power|vote WINDOW_BITS RANGE_COLUMNS KEY_DIRECTORY [32_BYTE_MESSAGE_HEX]");
+    };
+    let vote = match message {
+        [] => *b"choice, amount and salt: 32 byte",
+        [word] => hex::decode(word)?
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("expected a 32-byte message"))?,
+        _ => anyhow::bail!("expected at most one message"),
     };
     let layout = Layout {
         window_width: width.parse()?,
         range_check_columns: columns.parse()?,
     };
     let keys = Path::new(directory);
-    let vote = *b"choice, amount and salt: 32 byte";
     let sigma = (0..=u8::MAX)
         .map(|seed| [seed; 32])
         .find(|sigma| derive_scalar(sigma, &vote).is_some())

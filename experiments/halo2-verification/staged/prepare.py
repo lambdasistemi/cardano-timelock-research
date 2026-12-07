@@ -10,6 +10,10 @@ target.mkdir(exist_ok=True)
 shutil.copy(Path(__file__).with_name("staged.rs"), target)
 s = (repo / "onchain-evaluation/src/signed.rs").read_text()
 for old, new in [
+    (
+        "TEST_KEY_LABEL.as_bytes()",
+        "crate::VOTER_KEY_LABEL.get().copied().unwrap_or(TEST_KEY_LABEL).as_bytes()",
+    ),
     ("pub struct Plan<'a> {", "pub struct Plan<'a> {\n    pub ttl: u64,"),
     ("pub struct Body<'a> {", "pub struct Body<'a> {\n    pub ttl: u64,"),
     ("let mut keys = 4;", "let mut keys = 5;"),

@@ -14,13 +14,14 @@ from measure import WORK, GEN, run
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("directory", type=Path)
-parser.add_argument("fixture", choices=["eight", "all"])
+parser.add_argument("fixture", choices=["eight", "all", "second"])
 parser.add_argument("--cache-proof", action="store_true")
 parser.add_argument("--skip-identities", action="store_true")
 parser.add_argument("--share-gates", action="store_true")
 parser.add_argument("--round-table", action="store_true")
 parser.add_argument("--pack-openings", action="store_true")
 parser.add_argument("--either-source", action="store_true")
+parser.add_argument("--publication-ids", action="store_true")
 args = parser.parse_args()
 options = [
     option
@@ -87,6 +88,8 @@ run(
         fixture,
         *(["--cache-proof"] if args.cache_proof else []),
         *(["--either-source"] if args.either_source else []),
+        *(["--publication-ids"] if args.publication_ids else []),
+        *(["--second-voter"] if args.fixture == "second" else []),
     ],
     out,
 )

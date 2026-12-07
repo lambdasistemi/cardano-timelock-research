@@ -17,6 +17,8 @@ use verifiable_encryption_onchain_vectors::data::Data;
 mod signed;
 use signed::{least_lovelace, ledger_size, output, test_address, Plan, Signed, Utxo};
 
+// Publish under the operator test key. A second wallet can then use those exact outputs.
+static VOTER_KEY_LABEL: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 const DEADLINE: u64 = 37_120_000;
 const COINS: u64 = 500_000_000;
 const COLLATERAL: u64 = 20_000_000;
@@ -165,6 +167,7 @@ struct Receipt {
     token: Option<(PolicyId, Vec<u8>)>,
 }
 struct Context<'a> {
+    collateral: &'a Utxo,
     either_source: bool,
     cache_proof: bool,
     p: &'a Parameters,
@@ -236,7 +239,7 @@ impl Context<'_> {
             list.extend(retired.clone());
             list
         };
-        let collateral = input(2, COLLATERAL);
+        let collateral = self.collateral;
         let mut fields = Vec::new();
         if self.either_source {
             let source = if self.cache_proof {
@@ -273,7 +276,7 @@ impl Context<'_> {
                 outputs: &outputs,
                 spent: &spent,
                 mint: Some((policy, &new_name, 1)),
-                collateral: Some(&collateral),
+                collateral: Some(collateral),
                 reference_inputs: &references,
                 redeemer: Some((1, 0, &redeemer, units)),
                 cost_model: &p.cost_model,
@@ -288,7 +291,7 @@ impl Context<'_> {
                 transaction: signed.bytes.clone(),
                 resolved: spent
                     .iter()
-                    .chain([&collateral])
+                    .chain([collateral])
                     .chain(references.iter())
                     .map(|r| (r.reference(), r.output.clone()))
                     .collect(),
@@ -354,6 +357,8 @@ fn run(
     dir: &Path,
     snapshot: &Path,
     fixture: &Path,
+    second_voter: bool,
+    record_publications: bool,
     either_source: bool,
     cache_proof: bool,
 ) -> Result<(), String> {
@@ -397,12 +402,19 @@ fn run(
         .lines()
         .map(unhex)
         .collect::<Result<Vec<_>, _>>()?;
+    if second_voter {
+        VOTER_KEY_LABEL
+            .set("second vote-opening measurement signing key: public fixture")
+            .map_err(|_| "test wallet already selected")?;
+    }
+    let seed_id = if second_voter { 4 } else { 1 };
+    let collateral = input(if second_voter { 5 } else { 2 }, COLLATERAL);
     let address = test_address();
-    let seed = [vec![1; 32], address[1..].to_vec()].concat();
+    let seed = [vec![seed_id; 32], address[1..].to_vec()].concat();
     let archive = archive_address(&address[1..]);
     let initial = || Receipt {
         cache: None,
-        output: input(1, COINS),
+        output: input(seed_id, COINS),
         balance: COINS,
         token: None,
     };
@@ -416,6 +428,7 @@ fn run(
             proof[j..].copy_from_slice(&replacement);
         }
         let context = Context {
+            collateral: &collateral,
             either_source,
             cache_proof,
             p: &p,
@@ -528,6 +541,11 @@ fn run(
                     "bytes":ledger_size(&m.signed.bytes),"fee":m.signed.fee,"archive_deposit":m.deposit,
                     "script_bytes":stage.script.0.len(),"publish_bytes":stage.publish_bytes,"publish_fee":stage.publish_fee,
                     "reference_deposit":stage.deposit,"id":hex(&m.signed.id)});
+                if record_publications {
+                    record["reference_tx_id"] = json!(hex(&stage.reference.transaction));
+                    record["payment_key_hash"] = json!(hex(&address[1..]));
+                    record["seed_id"] = json!(hex(&seed[..32]));
+                }
                 if either_source {
                     record["policy_id"] = json!(hex(&stage.script.hash()));
                 }
@@ -556,16 +574,20 @@ fn main() -> Result<(), String> {
     let [dir, snapshot, fixture, options @ ..] = args.as_slice() else {
         return Err("usage: staged RUN SNAPSHOT FIXTURE [--cache-proof] [--either-source]".into());
     };
-    if options
-        .iter()
-        .any(|o| o != "--cache-proof" && o != "--either-source")
-    {
+    if options.iter().any(|o| {
+        o != "--cache-proof"
+            && o != "--either-source"
+            && o != "--second-voter"
+            && o != "--publication-ids"
+    }) {
         return Err("unrecognized proof source option".into());
     }
     run(
         Path::new(dir),
         Path::new(snapshot),
         Path::new(fixture),
+        options.iter().any(|o| o == "--second-voter"),
+        options.iter().any(|o| o == "--publication-ids"),
         options.iter().any(|o| o == "--either-source"),
         options.iter().any(|o| o == "--cache-proof"),
     )
