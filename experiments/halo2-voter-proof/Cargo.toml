@@ -1,0 +1,35 @@
+[package]
+name = "halo2-voter-proof"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+# The Midnight Halo2 libraries, pinned to the versions that
+# input-output-hk/plutus-halo2-verifier-gen (revision b95783e6) depends on,
+# so that a proof made here is one that verifier accepts.
+[dependencies]
+midnight-circuits = { version = "=7.0.0", default-features = false }
+midnight-curves = { version = "=0.3.0" }
+midnight-proofs = { version = "=0.8.0" }
+midnight-zk-stdlib = { version = "=2.3.0" }
+ff = "0.13"
+group = "0.13"
+rand = "0.8"
+rand_chacha = "0.3"
+sha2 = "0.10"
+num-bigint = "0.4"
+num-traits = "0.2"
+hex = "0.4"
+blake2b_simd = "1"
+rayon = "1"
+
+[profile.release]
+opt-level = 3
+debug = false
+
+# An implementation of drand's time-lock encryption that shares no code with
+# the Midnight libraries, to check the reference encryption against.
+[dev-dependencies]
+tlock = "=0.0.10"
+ark-serialize = "0.6"
