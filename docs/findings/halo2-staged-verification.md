@@ -161,3 +161,7 @@ checked sizes, fees, deposits and collateral. It did not submit to a node or mea
 confirmation time. The fixture accepts the measured ciphertext relation. Voter
 eligibility, choice and amount rules, tallying, and production setup remain with the
 ballot design.
+
+A follow-up reduced a completed vote to seven transactions by caching proof data
+and sharing verifier arithmetic. A second signing wallet used the same published
+scripts for a different ciphertext. [Costs, deposits and reproduction](halo2-sharing-and-caching.md)
